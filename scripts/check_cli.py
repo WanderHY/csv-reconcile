@@ -1,0 +1,183 @@
+"""Check the released CLI and compare its reports with a stdlib CSV oracle."""
+
+import csv
+import json
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CLI = ROOT / "_build/js/release/build/cmd/main/main.js"
+
+
+def invoke(executable, baseline, candidate, keys, *options, status=0):
+    key_flags = [arg for key in keys for arg in ("--key", key)]
+    result = subprocess.run(
+        ["node", str(executable), str(baseline), str(candidate), *key_flags, *options],
+        cwd=ROOT,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+        timeout=20,
+    )
+    assert result.returncode == status, (result.args, result.returncode, result.stderr)
+    expected_stream, other_stream = (
+        (result.stderr, result.stdout) if status == 2 else (result.stdout, result.stderr)
+    )
+    assert other_stream == "", other_stream
+    document = json.loads(expected_stream)
+    assert document["schema_version"] == 1, document
+    return document
+
+
+def order(text):
+    return text.encode("utf-16-be")
+
+
+def open_snapshot(path, keys):
+    with path.open(encoding="utf-8-sig", newline=None) as stream:
+        reader = csv.DictReader(stream, strict=True)
+        columns = sorted(reader.fieldnames, key=order)
+        rows = {tuple(row[key] for key in keys): row for row in reader}
+    return columns, rows
+
+
+def expected_report(baseline, candidate, keys):
+    before_cols, before = open_snapshot(baseline, keys)
+    after_cols, after = open_snapshot(candidate, keys)
+    before_set = set(before_cols)
+    after_set = set(after_cols)
+    common = sorted(before_set & after_set - set(keys), key=order)
+
+    def key_order(key):
+        return tuple(map(order, key))
+
+    def records(index, wanted, columns):
+        return [
+            {"key": list(key), "cells": [
+                {"column": column, "value": index[key][column]} for column in columns
+            ]}
+            for key in sorted(wanted, key=key_order)
+        ]
+
+    changes = []
+    overlap = before.keys() & after.keys()
+    for key in sorted(overlap, key=key_order):
+        cells = [
+            {"column": column, "before": before[key][column], "after": after[key][column]}
+            for column in common if before[key][column] != after[key][column]
+        ]
+        if cells:
+            changes.append({"key": list(key), "cells": cells})
+    return {
+        "key_columns": keys,
+        "baseline_columns": before_cols,
+        "candidate_columns": after_cols,
+        "added_columns": sorted(after_set - before_set, key=order),
+        "removed_columns": sorted(before_set - after_set, key=order),
+        "added_rows": records(after, after.keys() - before.keys(), after_cols),
+        "removed_rows": records(before, before.keys() - after.keys(), before_cols),
+        "changed_rows": changes,
+        "unchanged_rows": len(overlap) - len(changes),
+    }
+
+
+def write_snapshot(path, rows, columns, randomizer, *, bom=False):
+    columns = list(columns)
+    rows = list(rows)
+    randomizer.shuffle(columns)
+    randomizer.shuffle(rows)
+    with path.open("w", encoding="utf-8-sig" if bom else "utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def check_generated(executable, directory):
+    baseline = directory / "before 数据.csv"
+    candidate = directory / "after 数据.csv"
+    keys = ["region", "id"]
+    values = ["", 'quoted "value"', "line 1\nline 2", "  padded  ", "数字 001", "comma,value"]
+    regions = ["CN", "east,west", "east", "\U0001f680", "\ue000"]
+    for seed in range(24):
+        rng = random.Random(seed)
+        count = 360 if seed == 23 else 24
+        before = [
+            {"region": regions[index % len(regions)], "id": f"{index:03}",
+             "description": rng.choice(values), "old": "before", "new": "after"}
+            for index in range(count)
+        ]
+        after = [
+            dict(row, description=rng.choice(values))
+            for row in before if rng.randrange(8) != 0
+        ]
+        after.append({"region": "extra", "id": "000", "description": '"', "old": "", "new": "extra"})
+        before_columns = [*keys, "description", "old"]
+        after_columns = [*keys, "description", "new" if seed % 2 == 0 else "old"]
+        write_snapshot(baseline, before, before_columns, rng, bom=(seed % 3 == 0))
+        write_snapshot(candidate, after, after_columns, rng)
+        expected = expected_report(baseline, candidate, keys)
+        actual = invoke(executable, baseline, candidate, keys)
+        assert actual["report"] == expected, f"CSV oracle mismatch for seed {seed}"
+        assert actual["gate"] == {"passed": True, "violations": []}
+        write_snapshot(baseline, before, before_columns, rng)
+        write_snapshot(candidate, after, after_columns, rng, bom=True)
+        assert invoke(executable, baseline, candidate, keys) == actual, f"Layout changed seed {seed}"
+
+
+def check_fixtures(executable):
+    examples = ROOT / "examples"
+    inventory = examples / "inventory"
+    result = invoke(executable, inventory / "baseline.csv", inventory / "candidate.csv", ["warehouse", "sku"])
+    assert result["report"]["added_rows"][0]["key"] == ["North", "C003"]
+    assert result["report"]["removed_rows"][0]["key"] == ["North", "B009"]
+    assert result["report"]["changed_rows"][0]["cells"] == [
+        {"column": "quantity", "before": "10", "after": "11"}
+    ]
+    catalog = examples / "catalog"
+    result = invoke(executable, catalog / "baseline.csv", catalog / "candidate.csv", ["market", "sku"], "--protect", "price", status=1)
+    assert result["gate"] == {"passed": False, "violations": [
+        {"code": "protected-column-changed", "column": "price", "observed": 1, "limit": 0}
+    ]}
+    ci = examples / "ci"
+    keys = ["job", "region"]
+    result = invoke(executable, ci / "baseline.csv", ci / "reordered.csv", keys, "--max-added", "0", "--max-removed", "0", "--same-columns", "--protect", "level")
+    assert result["report"]["unchanged_rows"] == 2
+    assert all(not result["report"][name] for name in ("added_rows", "removed_rows", "changed_rows"))
+    result = invoke(executable, ci / "baseline.csv", ci / "duplicate.csv", keys, status=2)
+    assert result["error"] == {"code": "duplicate-key", "source": "candidate", "line": 5,
+                               "message": "Key already appeared at record line 2."}
+
+
+def check_errors(executable, directory):
+    baseline = directory / "baseline.csv"
+    baseline.write_bytes(b"id,note\n001,value\n")
+    candidate = directory / "candidate.csv"
+    result = invoke(executable, baseline, candidate, ["id"], status=2)
+    assert result["error"]["code"] == "unreadable-file"
+    candidate.write_bytes(b"id,note\n001,\xff\n")
+    result = invoke(executable, baseline, candidate, ["id"], status=2)
+    assert result["error"]["code"] == "invalid-utf8"
+    candidate.write_bytes(b'id,note\n001,"incomplete\n')
+    result = invoke(executable, baseline, candidate, ["id"], status=2)
+    assert result["error"]["code"] == "invalid-csv"
+    for limit in ("-1", "0x20", "2147483648", ""):
+        result = invoke(executable, baseline, baseline, ["id"], "--max-added", limit, status=2)
+        assert result["error"]["code"] == "invalid-arguments"
+
+
+def main():
+    executable = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_CLI
+    check_fixtures(executable)
+    with tempfile.TemporaryDirectory(prefix="csv-reconcile-cli-") as temp:
+        directory = Path(temp)
+        check_errors(executable, directory)
+        check_generated(executable, directory)
+    print("Verified three examples, error paths, and 24 CSV oracle cases with reordered repeats.")
+
+
+if __name__ == "__main__":
+    main()
