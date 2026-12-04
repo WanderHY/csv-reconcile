@@ -4,6 +4,7 @@ version = "0.1.0"
 
 import {
   "2515050242/wayfarer@0.1.0",
+  "moonbitlang/x@0.5.6",
 }
 
 readme = "README.md"
