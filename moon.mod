@@ -9,6 +9,8 @@ import {
 
 readme = "README.md"
 
+repository = "https://github.com/WanderHY/csv-reconcile"
+
 license = "Apache-2.0"
 
 keywords = [ "csv", "reconciliation", "data-quality" ]
