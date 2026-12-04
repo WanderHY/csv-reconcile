@@ -1,0 +1,86 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "WanderHY/csv-reconcile"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn reconcile(String, String, Array[String]) -> Result[Report, Issue]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Cell {
+  column : String
+  value : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct CellChange {
+  column : String
+  before : String
+  after : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Decision {
+  passed : Bool
+  violations : Array[Violation]
+}
+
+pub struct Gate {
+  max_added : Int32?
+  max_removed : Int32?
+  require_same_columns : Bool
+  protected_columns : Array[String]
+}
+pub fn Gate::evaluate(Self, Report) -> Result[Decision, Issue]
+pub fn Gate::new(max_added? : Int32, max_removed? : Int32, require_same_columns? : Bool, protected_columns? : Array[String]) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Issue {
+  code : String
+  source : String
+  line : Int32?
+  message : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Record {
+  key : Array[String]
+  cells : Array[Cell]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RecordChange {
+  key : Array[String]
+  cells : Array[CellChange]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Report {
+  key_columns : Array[String]
+  baseline_columns : Array[String]
+  candidate_columns : Array[String]
+  added_columns : Array[String]
+  removed_columns : Array[String]
+  added_rows : Array[Record]
+  removed_rows : Array[Record]
+  changed_rows : Array[RecordChange]
+  unchanged_rows : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Violation {
+  code : String
+  column : String?
+  observed : Int32
+  limit : Int32
+}
+
+// Type aliases
+
+// Traits

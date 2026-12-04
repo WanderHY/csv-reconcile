@@ -1,0 +1,127 @@
+///|
+/// Release constraints applied to one reconciliation report.
+pub struct Gate {
+  max_added : Int32?
+  max_removed : Int32?
+  require_same_columns : Bool
+  protected_columns : Array[String]
+}
+
+///|
+pub fn Gate::new(
+  max_added? : Int32,
+  max_removed? : Int32,
+  require_same_columns~ : Bool = false,
+  protected_columns~ : Array[String] = [],
+) -> Gate {
+  {
+    max_added,
+    max_removed,
+    require_same_columns,
+    protected_columns: protected_columns.copy(),
+  }
+}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub struct Violation {
+  code : String
+  column : String?
+  observed : Int32
+  limit : Int32
+}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub struct Decision {
+  passed : Bool
+  violations : Array[Violation]
+}
+
+///|
+/// Evaluate the release gate. Configuration errors are distinct from failures.
+pub fn Gate::evaluate(self : Gate, report : Report) -> Result[Decision, Issue] {
+  let limits = [
+    ("too-many-additions", self.max_added, report.added_rows.length()),
+    ("too-many-removals", self.max_removed, report.removed_rows.length()),
+  ]
+  let violations = []
+  for limit_rule in limits {
+    let (code, maximum, observed) = limit_rule
+    if maximum is Some(limit) {
+      if limit < 0 {
+        return Err(
+          issue(
+            "invalid-limit", "configuration", "Addition and removal limits must be nonnegative.",
+          ),
+        )
+      }
+      if observed > limit {
+        violations.push({ code, column: None, observed, limit, })
+      }
+    }
+  }
+  let schema_changes = report.added_columns.length() +
+    report.removed_columns.length()
+  if self.require_same_columns && schema_changes > 0 {
+    violations.push({
+      code: "schema-changed",
+      column: None,
+      observed: schema_changes,
+      limit: 0,
+    })
+  }
+  let counts : Map[String, Int32] = Map([])
+  let sorted_protected = self.protected_columns.copy()
+  sorted_protected.sort_by((left, right) => left[:].lexical_compare(right[:]))
+  for column in sorted_protected {
+    let quoted = Json::string(column).stringify()
+    if !report.baseline_columns.contains(column) ||
+      report.key_columns.contains(column) {
+      return Err(
+        issue(
+          "invalid-protected-column",
+          "configuration",
+          "Protected column \{quoted} must be a non-key baseline column.",
+        ),
+      )
+    }
+    if counts.contains(column) {
+      return Err(
+        issue(
+          "duplicate-protected-column",
+          "configuration",
+          "Protected column \{quoted} was specified more than once.",
+        ),
+      )
+    }
+    counts[column] = 0
+  }
+  if !sorted_protected.is_empty() {
+    for row in report.changed_rows {
+      for cell in row.cells {
+        if counts.get(cell.column) is Some(count) {
+          counts[cell.column] = count + 1
+        }
+      }
+    }
+  }
+  for column in sorted_protected {
+    if !report.candidate_columns.contains(column) {
+      violations.push({
+        code: "protected-column-removed",
+        column: Some(column),
+        observed: 1,
+        limit: 0,
+      })
+    } else if counts[column] > 0 {
+      violations.push({
+        code: "protected-column-changed",
+        column: Some(column),
+        observed: counts[column],
+        limit: 0,
+      })
+    }
+  }
+  Ok({ passed: violations.is_empty(), violations, })
+}
