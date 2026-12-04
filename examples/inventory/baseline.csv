@@ -1,0 +1,4 @@
+warehouse,sku,quantity,note
+North,A001,10,"Bin A, shelf 1"
+South,A001,8,"保留 ""A"""
+North,B009,4,legacy

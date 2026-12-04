@@ -1,0 +1,28 @@
+# 可复现示例
+
+先在项目根目录运行 `moon update`。三个场景使用自编数据。
+
+## 1. 库存迁移对账
+
+```sh
+moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidate.csv --key warehouse --key sku
+```
+
+退出 0。`North/C003` 新增，`North/B009` 删除，`North/A001` 数量从 `10` 变成 `11`，`South/A001` 保持不变。同一个 SKU 在不同仓库属于不同记录。
+
+## 2. 商品发布保护价格
+
+```sh
+moon run cmd/main -- examples/catalog/baseline.csv examples/catalog/candidate.csv --key market --key sku --protect price
+```
+
+退出 1。报告含 `protected-column-changed`，指出 `price` 有 1 条变更。`CN/A001` 的价格从 `19.90` 变为 `20.00`，`US/A001` 的标题变更仍可在报告中检查。
+
+## 3. CI 校验导出
+
+```sh
+moon run cmd/main -- examples/ci/baseline.csv examples/ci/reordered.csv --key job --key region --max-added 0 --max-removed 0 --same-columns --protect level
+moon run cmd/main -- examples/ci/baseline.csv examples/ci/duplicate.csv --key job --key region
+```
+
+第一条退出 0，新增、删除、变更均为 0，保持不变的记录有 2 条。第二条退出 2，并在标准错误返回 `duplicate-key`，定位候选文件第 5 行和该键首次出现的第 2 行。带引号的记录跨越两行，诊断仍以原始文件的物理行号计数。

@@ -1,0 +1,5 @@
+job,region,level,description
+daily,eu,critical,"first line
+second line"
+weekly,apac,normal,weekly summary
+daily,eu,critical,repeated record

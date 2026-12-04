@@ -1,0 +1,4 @@
+quantity,note,sku,warehouse
+8,"保留 ""A""",A001,South
+2,new,C003,North
+11,"Bin A, shelf 1",A001,North
