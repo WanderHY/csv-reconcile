@@ -1,0 +1,12 @@
+{
+  "name": "local/csv-reconcile",
+  "version": "0.1.0",
+  "deps": {
+    "2515050242/wayfarer": "0.1.0"
+  },
+  "readme": "README.md",
+  "license": "Apache-2.0",
+  "keywords": ["csv", "reconciliation", "data-quality"],
+  "description": "Deterministic reconciliation and release checks for keyed CSV snapshots.",
+  "preferred-target": "native"
+}
