@@ -61,6 +61,35 @@ fn fail(issue : @reconcile.Issue) -> Unit {
 }
 
 ///|
+fn print_summary(
+  report : @reconcile.Report,
+  gate : @reconcile.Gate,
+  decision : @reconcile.Decision,
+) -> Unit {
+  println(
+    "Rows: \{report.added_rows.length()} added, \{report.removed_rows.length()} removed, \{report.changed_rows.length()} changed, \{report.unchanged_rows} unchanged",
+  )
+  println(
+    "Columns: \{report.added_columns.length()} added, \{report.removed_columns.length()} removed",
+  )
+  if gate.max_changed is Some(limit) {
+    println(
+      "Changed rows counted toward limit: \{report.count_changed_except(gate.except_from_limit)} of \{limit} allowed",
+    )
+  }
+  println(if decision.passed { "Gate: PASS" } else { "Gate: REJECT" })
+  for violation in decision.violations {
+    let column = match violation.column {
+      Some(name) => " " + Json::string(name).stringify()
+      None => ""
+    }
+    println(
+      "  \{violation.code}\{column}: observed \{violation.observed}, limit \{violation.limit}",
+    )
+  }
+}
+
+///|
 fn main {
   let args = @env.args()
   let supplied = args[2:]
@@ -83,12 +112,16 @@ fn main {
   match execute(config) {
     Err(error) => fail(error)
     Ok((report, decision)) => {
-      let document = Json::object({
-        "schema_version": Json::number(1.0),
-        "report": @json.ToJson::to_json(report),
-        "gate": @json.ToJson::to_json(decision),
-      })
-      println(document.stringify(indent=2))
+      if config.summary {
+        print_summary(report, config.gate, decision)
+      } else {
+        let document = Json::object({
+          "schema_version": Json::number(1.0),
+          "report": @json.ToJson::to_json(report),
+          "gate": @json.ToJson::to_json(decision),
+        })
+        println(document.stringify(indent=2))
+      }
       if !decision.passed {
         set_exit_status(1)
       }

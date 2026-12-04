@@ -9,6 +9,7 @@
 | 库存数据迁移人员 | 迁移前后两份按仓库和 SKU 标识的库存导出 | 定位少迁、重复和数量变动，决定能否切换 |
 | 商品目录维护者 | 上一版和待发布版本，按市场和 SKU 标识 | 保护价格字段，逐项检查内容修改 |
 | 维护数据导出流程的开发者 | 已认可的基准快照和 CI 刚生成的快照 | 自动区分纯重排与增删或字段变化，并生成可归档的机器可读报告 |
+| 审核每日导出的数据维护者 | 同一批商品两次导出，每次都会更新导出日期 | 查看到底有几条业务记录变更，再根据售价保护判断能否发布 |
 
 ## 比较约定
 
@@ -25,7 +26,8 @@
 | --- | --- | --- |
 | [Wayfarer 0.1.0](https://mooncakes.io/docs/2515050242/wayfarer@0.1.0) | 带位置的 CSV 解析，多表约束、主键和引用校验 | 以 Apache-2.0 依赖复用 `parse_csv`，新增两份快照之间的匹配、差异报告和发布规则 |
 | [moon-csv-lite](https://mooncakes.io/docs/clhhhhh/moon-csv-lite) | CSV 质量合约与数据漂移，从列形状、类型、缺失率和质量分数衡量变化 | 以指定业务键逐条对账，输出旧值和新值，按业务字段和增删量应用规则 |
-| [Simon Willison 的 csv-diff](https://github.com/simonw/csv-diff) | Python 命令行及库，以键输出新增、删除、修改行 | 作为成熟需求的参考。提供供 MoonBit 直接调用的复合键 API、确定性报告和发布策略 |
+| [Simon Willison 的 csv-diff](https://github.com/simonw/csv-diff) | 以键输出新增、删除、修改行，提供人读汇总与 JSON 明细 | 0.2.0 的终端摘要并列展示行数、列变更和发布结果，默认 JSON 继续用于归档 |
+| [aswinkarthik/csvdiff](https://github.com/aswinkarthik/csvdiff) | 支持复合键和按列位置忽略时间戳等字段 | 0.2.0 按列名配置哪些修改计入行数上限，表头重排仍然有效。完整差异保留时间戳供复核 |
 | [row-reconcile](https://github.com/KanadeK/row-reconcile) | Python 复合键对账，提供磁盘索引与定位凭证 | 作为相近工具对照。这里公开具体字段的旧值和新值，并开放 MoonBit 发布规则 API |
 
 本期从空仓库建立。对账算法、规则、示例与测试独立实现，外部代码通过声明的依赖接入。项目使用 Apache-2.0。

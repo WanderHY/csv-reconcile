@@ -32,3 +32,40 @@ test "removed protected column fails and invalid rules are explicit" {
     is Err(duplicates)
   assert_eq(duplicates.code, "duplicate-protected-column")
 }
+
+///|
+test "change limit counts matched keys once and exemptions preserve protected changes" {
+  let before = "id,ts,qty,price\na,1,10,5\nb,1,20,6\nc,1,30,7"
+  let after = "id,ts,qty,price\na,2,11,8\nb,2,20,6\nd,2,30,7"
+  guard! reconcile(before, after, ["id"]) is Ok(report)
+  assert_eq(report.count_changed_except([]), 2)
+  assert_eq(report.count_changed_except(["ts"]), 1)
+  guard! Gate::new(max_changed=1, except_from_limit=["ts"]).evaluate(report)
+    is Ok(allowed)
+  assert_true(allowed.passed)
+  let strict = Gate::new(max_changed=0, except_from_limit=["ts", "price"], protected_columns=[
+    "price",
+  ])
+  guard! strict.evaluate(report) is Ok(rejected)
+  assert_eq(rejected.violations.map(v => (v.code, v.observed)), [
+    ("too-many-changes", 1),
+    ("protected-column-changed", 1),
+  ])
+  guard! Gate::new(max_changed=-1).evaluate(report) is Err(error)
+  assert_eq(error.code, "invalid-limit")
+}
+
+///|
+test "change limit rejects unbound exemptions, keys, missing and repeated columns" {
+  guard! reconcile("id,t,old\na,1,2", "id,t,new\na,2,3", ["id"]) is Ok(report)
+  guard! Gate::new(except_from_limit=["t"]).evaluate(report) is Err(missing)
+  assert_eq(missing.code, "missing-change-limit")
+  for column in ["id", "old", "new", "typo"] {
+    guard! Gate::new(max_changed=1, except_from_limit=[column]).evaluate(report)
+      is Err(error)
+    assert_eq(error.code, "invalid-exempt-column")
+  }
+  guard! Gate::new(max_changed=1, except_from_limit=["t", "t"]).evaluate(report)
+    is Err(repeated)
+  assert_eq(repeated.code, "duplicate-exempt-column")
+}

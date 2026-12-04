@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "WanderHY/csv-reconcile"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ARCHIVE = ROOT / "_build/publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 
 CONSUMER_TEST = """///|
@@ -24,6 +24,10 @@ test "published API returns an actionable rejection" {
   guard! gate.evaluate(report) is Ok(decision)
   assert_false(decision.passed)
   assert_eq(decision.violations[0].code, "protected-column-changed")
+  let exempt = @reconcile.Gate::new(max_changed=0, except_from_limit=["qty"])
+  guard! exempt.evaluate(report) is Ok(allowed)
+  assert_true(allowed.passed)
+  assert_eq(report.count_changed_except(["qty"]), 0)
 }
 """
 

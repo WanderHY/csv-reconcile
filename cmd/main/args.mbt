@@ -3,6 +3,7 @@ priv struct Config {
   baseline : String
   candidate : String
   keys : Array[String]
+  summary : Bool
   gate : @reconcile.Gate
 }
 
@@ -13,6 +14,9 @@ let usage : String =
   #|  --key COLUMN        Primary key column. Repeat for a composite key.
   #|  --max-added N       Allow at most N records to be added.
   #|  --max-removed N     Allow at most N records to be removed.
+  #|  --max-changed N     Allow at most N matched records with counted changes.
+  #|  --except-from-limit COLUMN  Exempt a column from --max-changed only. Repeatable.
+  #|  --summary           Print counts and gate results as text instead of full JSON.
   #|  --same-columns      Require the same column names in both snapshots.
   #|  --protect COLUMN    Reject value changes or removal of this non-key column.
   #|                      Repeat to protect multiple columns.
@@ -39,8 +43,9 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
   }
   let keys = []
   let protected_columns = []
-  let mut max_added = None
-  let mut max_removed = None
+  let except_from_limit = []
+  let limits : Map[String, Int32] = Map([])
+  let mut summary = false
   let mut require_same_columns = false
   let mut index = 2
   while index < args.length() {
@@ -48,7 +53,13 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
     index += 1
     match option {
       "--same-columns" => require_same_columns = true
-      "--key" | "--protect" | "--max-added" | "--max-removed" => {
+      "--summary" => summary = true
+      "--key"
+      | "--protect"
+      | "--except-from-limit"
+      | "--max-added"
+      | "--max-removed"
+      | "--max-changed" => {
         if index == args.length() {
           return Err("\{option} requires a value.")
         }
@@ -57,22 +68,13 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
         match option {
           "--key" => keys.push(value)
           "--protect" => protected_columns.push(value)
+          "--except-from-limit" => except_from_limit.push(value)
           _ => {
-            let current = if option == "--max-added" {
-              max_added
-            } else {
-              max_removed
-            }
-            if current is Some(_) {
+            if limits.contains(option) {
               return Err("\{option} can only be specified once.")
             }
             match parse_limit(option, value) {
-              Ok(limit) =>
-                if option == "--max-added" {
-                  max_added = Some(limit)
-                } else {
-                  max_removed = Some(limit)
-                }
+              Ok(limit) => limits[option] = limit
               Err(error) => return Err(error)
             }
           }
@@ -84,13 +86,19 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
   if keys.is_empty() {
     return Err("Specify at least one --key column.")
   }
+  let max_added = limits.get("--max-added")
+  let max_removed = limits.get("--max-removed")
+  let max_changed = limits.get("--max-changed")
   Ok({
     baseline: args[0],
     candidate: args[1],
     keys,
+    summary,
     gate: @reconcile.Gate::new(
       max_added?,
       max_removed?,
+      max_changed?,
+      except_from_limit~,
       require_same_columns~,
       protected_columns~,
     ),

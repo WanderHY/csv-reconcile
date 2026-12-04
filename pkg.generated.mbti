@@ -34,11 +34,13 @@ pub struct Decision {
 pub struct Gate {
   max_added : Int32?
   max_removed : Int32?
+  max_changed : Int32?
+  except_from_limit : Array[String]
   require_same_columns : Bool
   protected_columns : Array[String]
 }
 pub fn Gate::evaluate(Self, Report) -> Result[Decision, Issue]
-pub fn Gate::new(max_added? : Int32, max_removed? : Int32, require_same_columns? : Bool, protected_columns? : Array[String]) -> Self
+pub fn Gate::new(max_added? : Int32, max_removed? : Int32, max_changed? : Int32, except_from_limit? : Array[String], require_same_columns? : Bool, protected_columns? : Array[String]) -> Self
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct Issue {
@@ -72,6 +74,7 @@ pub struct Report {
   changed_rows : Array[RecordChange]
   unchanged_rows : Int32
 }
+pub fn Report::count_changed_except(Self, Array[String]) -> Int32
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub struct Violation {

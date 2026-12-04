@@ -28,6 +28,8 @@ def invoke(executable, baseline, candidate, keys, *options, status=0):
         (result.stderr, result.stdout) if status == 2 else (result.stdout, result.stderr)
     )
     assert other_stream == "", other_stream
+    if "--summary" in options and status != 2:
+        return expected_stream.splitlines()
     document = json.loads(expected_stream)
     assert document["schema_version"] == 1, document
     return document
@@ -151,6 +153,31 @@ def check_fixtures(executable):
     assert result["error"] == {"code": "duplicate-key", "source": "candidate", "line": 5,
                                "message": "Key already appeared at record line 2."}
 
+    exports = examples / "export"
+    files = (executable, exports / "baseline.csv", exports / "candidate.csv", ["sku"])
+    rules = ("--max-changed", "1", "--except-from-limit", "exported_at")
+    totals = [
+        "Rows: 0 added, 0 removed, 3 changed, 0 unchanged",
+        "Columns: 0 added, 0 removed",
+        "Changed rows counted toward limit: 1 of 1 allowed",
+    ]
+    assert invoke(*files, *rules, "--summary") == [*totals, "Gate: PASS"]
+    assert invoke(*files, *rules, "--protect", "price", "--summary", status=1) == [
+        *totals, "Gate: REJECT", '  protected-column-changed "price": observed 1, limit 0'
+    ]
+    assert invoke(*files, *rules)["report"] == expected_report(files[1], files[2], files[3])
+    rejected = invoke(*files, "--max-changed", "1", status=1)
+    assert rejected["gate"]["violations"] == [
+        {"code": "too-many-changes", "observed": 3, "limit": 1}
+    ]
+    for options, code in [
+        (("--except-from-limit", "price"), "missing-change-limit"),
+        (("--max-changed", "0", "--except-from-limit", "sku"), "invalid-exempt-column"),
+        (("--max-changed", "1", "--max-changed", "0"), "invalid-arguments"),
+        (("--max-changed", "-1"), "invalid-arguments"),
+    ]:
+        assert invoke(*files, *options, "--summary", status=2)["error"]["code"] == code
+
 
 def check_errors(executable, directory):
     baseline = directory / "baseline.csv"
@@ -176,7 +203,7 @@ def main():
         directory = Path(temp)
         check_errors(executable, directory)
         check_generated(executable, directory)
-    print("Verified three examples, error paths, and 24 CSV oracle cases with reordered repeats.")
+    print("Verified four examples, release limits, summary mode, error paths, and 24 CSV oracle cases with reordered repeats.")
 
 
 if __name__ == "__main__":
