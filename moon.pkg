@@ -1,3 +1,4 @@
 import {
-  "2515050242/wayfarer" @wayfarer,
+  "2515050242/wayfarer",
+  "moonbitlang/core/json",
 }
