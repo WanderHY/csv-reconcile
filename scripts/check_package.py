@@ -62,7 +62,7 @@ def main():
 
         write(consumer / "moon.pkg", f'import {{ "{MODULE}" @reconcile }} for "test"\n')
         write(consumer / "consumer_test.mbt", CONSUMER_TEST)
-        moon(consumer, "test", "--target", "js", "--deny-warn")
+        moon(consumer, "test", "--target", "js", "--deny-warn", "-p", "smoke/csv-reconcile-consumer")
     print("External consumer passed using " + ("Mooncakes." if args.registry else "the local package archive."))
 
 
