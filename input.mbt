@@ -129,15 +129,20 @@ fn prepare_snapshot(
   for name in keys {
     match columns.get(name) {
       Some(index) => key_indices.push(index)
-      None =>
+      None => {
+        let shown = table.headers.length().min(8)
+        let names = Json::array(table.headers[:shown].map(Json::string)).stringify()
+        let remaining = table.headers.length() - shown
+        let more = if remaining > 0 { " (+\{remaining} more)" } else { "" }
         return Err(
           issue(
             "missing-key-column",
             source,
-            "Header does not contain key column \{Json::string(name).stringify()}.",
+            "Header does not contain key column \{Json::string(name).stringify()}. Available columns: \{names}\{more}.",
             line=1,
           ),
         )
+      }
     }
   }
   Ok({ table, columns, key_indices, })

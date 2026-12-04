@@ -1,6 +1,6 @@
 name = "WanderHY/csv-reconcile"
 
-version = "0.2.0"
+version = "0.3.0"
 
 import {
   "2515050242/wayfarer@0.1.0",

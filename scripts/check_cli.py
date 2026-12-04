@@ -196,14 +196,54 @@ def check_errors(executable, directory):
         assert result["error"]["code"] == "invalid-arguments"
 
 
+def check_shortcuts(executable, directory):
+    for flag in ("-h", "--help"):
+        help_text = subprocess.run(
+            ["node", str(executable), flag], capture_output=True, text=True, check=True
+        )
+        assert "--check" in help_text.stdout and "moon run cmd/main" in help_text.stdout
+        assert help_text.stderr == ""
+
+    before = directory / "accepted.csv"
+    after = directory / "export.csv"
+    before.write_text("id,qty\nA,5\nB,3\n", encoding="utf-8")
+    strict = ("--max-added", "0", "--max-removed", "0", "--max-changed", "0", "--same-columns")
+    cases = [
+        ("qty,id\n3,B\n5,A\n", 0),
+        ("id,qty\nA,5\nB,3\nC,1\n", 1),
+        ("id,qty\nA,5\n", 1),
+        ("id,qty\nA,6\nB,3\n", 1),
+        ("id,qty,extra\nA,5,\nB,3,\n", 1),
+    ]
+    files = (executable, before, after, ["id"])
+    for candidate, status in cases:
+        after.write_text(candidate, encoding="utf-8")
+        assert invoke(*files, "--check", status=status) == invoke(*files, *strict, status=status)
+    for options in [
+        ("--max-added", "1", "--check"),
+        ("--check", "--max-removed", "2"),
+        ("--check", "--max-changed", "3"),
+        ("--check", "--except-from-limit", "qty"),
+    ]:
+        error = invoke(*files, *options, status=2)["error"]
+        assert error["code"] == "invalid-arguments" and "--check" in error["message"]
+    assert invoke(*files, "--check", *strict, status=1) == invoke(*files, "--check", status=1)
+
+    after.write_text('"site,name",a,b,c,d,e,f,g,h,i\n', encoding="utf-8")
+    issue = invoke(*files, "--check", status=2)["error"]
+    assert (issue["code"], issue["source"], issue["line"]) == ("missing-key-column", "candidate", 1)
+    assert '["site,name","a","b","c","d","e","f","g"] (+2 more)' in issue["message"]
+
+
 def main():
     executable = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_CLI
     check_fixtures(executable)
     with tempfile.TemporaryDirectory(prefix="csv-reconcile-cli-") as temp:
         directory = Path(temp)
         check_errors(executable, directory)
+        check_shortcuts(executable, directory)
         check_generated(executable, directory)
-    print("Verified four examples, release limits, summary mode, error paths, and 24 CSV oracle cases with reordered repeats.")
+    print("Verified four examples, release limits, strict checks, help, diagnostics, and 24 CSV oracle cases with reordered repeats.")
 
 
 if __name__ == "__main__":

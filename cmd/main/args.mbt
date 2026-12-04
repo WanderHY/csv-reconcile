@@ -12,6 +12,8 @@ let usage : String =
   #|Usage: csv-reconcile BASELINE.csv CANDIDATE.csv --key COLUMN [OPTIONS]
   #|
   #|  --key COLUMN        Primary key column. Repeat for a composite key.
+  #|  --check             Reject added, removed or changed rows and changed column names.
+  #|                      Reordering alone passes.
   #|  --max-added N       Allow at most N records to be added.
   #|  --max-removed N     Allow at most N records to be removed.
   #|  --max-changed N     Allow at most N matched records with counted changes.
@@ -20,7 +22,10 @@ let usage : String =
   #|  --same-columns      Require the same column names in both snapshots.
   #|  --protect COLUMN    Reject value changes or removal of this non-key column.
   #|                      Repeat to protect multiple columns.
-  #|  --help              Show this help.
+  #|  -h, --help          Show this help.
+  #|
+  #|Try from the repository root:
+  #|  moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidate.csv --key warehouse --key sku --summary
   #|
   #|Exit status: 0 passed, 1 rejected by release rules, 2 invalid input or options.
 
@@ -47,12 +52,14 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
   let limits : Map[String, Int32] = Map([])
   let mut summary = false
   let mut require_same_columns = false
+  let mut check = false
   let mut index = 2
   while index < args.length() {
     let option = args[index]
     index += 1
     match option {
       "--same-columns" => require_same_columns = true
+      "--check" => check = true
       "--summary" => summary = true
       "--key"
       | "--protect"
@@ -86,6 +93,21 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
   if keys.is_empty() {
     return Err("Specify at least one --key column.")
   }
+  if check {
+    if !except_from_limit.is_empty() {
+      return Err(
+        "--check counts every shared non-key column. Remove --check to use --except-from-limit.",
+      )
+    }
+    for flag in ["--max-added", "--max-removed", "--max-changed"] {
+      if limits.get(flag) is Some(n) && n != 0 {
+        return Err(
+          "--check sets \{flag} to 0. Remove --check to allow changes.",
+        )
+      }
+      limits[flag] = 0
+    }
+  }
   let max_added = limits.get("--max-added")
   let max_removed = limits.get("--max-removed")
   let max_changed = limits.get("--max-changed")
@@ -99,7 +121,7 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
       max_removed?,
       max_changed?,
       except_from_limit~,
-      require_same_columns~,
+      require_same_columns=require_same_columns || check,
       protected_columns~,
     ),
   })

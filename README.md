@@ -4,19 +4,21 @@
 
 ## 快速运行
 
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 和 Node.js 24。在项目根目录运行下面的命令。本项目使用 JavaScript 后端，已用 `moonc v1.0.0-rc1+3c0520448` 和 Node.js 24 验证。
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 和 Node.js 24。首次使用可复制以下命令。已有仓库时，从项目根目录的 `moon update` 开始。
 
 ```sh
+git clone https://github.com/WanderHY/csv-reconcile.git
+cd csv-reconcile
 moon update
-moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidate.csv --key warehouse --key sku
+moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidate.csv --key warehouse --key sku --summary
 ```
 
-预期退出码为 `0`。`report` 显示 `North/C003` 新增、`North/B009` 删除，`North/A001` 的 `quantity` 从 `10` 变为 `11`。`South/A001` 保持不变。完整报告含 `schema_version`、`report`、`gate` 三个字段。
+预期看到 `1 added, 1 removed, 1 changed, 1 unchanged` 和 `Gate: PASS`。默认允许有差异。去掉 `--summary` 可查看每个主键和字段的前后值。
 
-运行价格保护示例可看到退出码 `1`，并保留对账报告。
+**只想确认两次导出的业务内容一致？** 加上 `--check`。下面两份文件只重排了行和列，结果为 `PASS`。新增、删除、修改记录或增删列都会使检查退出 `1`。
 
 ```sh
-moon run cmd/main -- examples/catalog/baseline.csv examples/catalog/candidate.csv --key market --key sku --protect price
+moon run cmd/main -- examples/ci/baseline.csv examples/ci/reordered.csv --key job --key region --check --summary
 ```
 
 **定时导出时，三条记录的时间戳都变了，实际改动了几条业务记录？** 以下命令把 `exported_at` 排除在修改行数上限之外，同时检查售价。
@@ -41,6 +43,7 @@ Gate: REJECT
 - `--key COLUMN` 可重复，顺序决定复合键各分量。比较保留大小写、前导零和非空白值周围的空格。缺少主键列、空白键值或重复键属于输入错误。重复键诊断给出候选或基准一侧、当前记录的起始物理行号及重复前的原行号。
 - 同一键仅比较两侧共有的非键列。新增与删除的列单独列出。新增与删除的记录包含对应快照的全部值。修改键值会形成一条删除和一条新增。记录和列按 UTF-16 字典序输出，纯重排行列时报告不变。
 - `--max-added N` 和 `--max-removed N` 限制新增和删除的数量，达到上限仍可通过。`--same-columns` 保持列名集合一致。`--protect COLUMN` 可重复，用于保护基准中的非键列。候选删除该列或修改匹配记录的相应值，均触发规则。新增和删除的记录由数量规则处理。
+- `--check` 等同于 `--same-columns --max-added 0 --max-removed 0 --max-changed 0`。需要允许部分变更时，可直接指定各项限额。和 `--check` 混用正限额或豁免列会得到配置错误。单独使用 `-h` 或 `--help` 可查看参数和可复制的示例。
 - `--max-changed N` 限制发生字段修改的匹配记录数。同一键的多个字段发生修改只计一条。配合可重复的 `--except-from-limit COLUMN` 可豁免两侧共有的非键列。豁免只影响这一项限额，字段详情与保护规则仍使用完整差异。拼错、重复或只存在于一侧的豁免列会报配置错误。
 - 退出 `0` 表示通过当前规则。退出 `1` 表示报告生成成功但规则拒绝，两种情况都使用标准输出。默认输出 JSON，`--summary` 输出行数、列数和规则结果，不打印记录值。退出 `2` 表示参数、输入或规则配置错误，两种模式均在标准错误输出 JSON。
 

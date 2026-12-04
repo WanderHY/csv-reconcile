@@ -21,7 +21,7 @@ moon run cmd/main -- examples/catalog/baseline.csv examples/catalog/candidate.cs
 ## 3. CI 校验导出
 
 ```sh
-moon run cmd/main -- examples/ci/baseline.csv examples/ci/reordered.csv --key job --key region --max-added 0 --max-removed 0 --same-columns --protect level
+moon run cmd/main -- examples/ci/baseline.csv examples/ci/reordered.csv --key job --key region --check --summary
 moon run cmd/main -- examples/ci/baseline.csv examples/ci/duplicate.csv --key job --key region
 ```
 

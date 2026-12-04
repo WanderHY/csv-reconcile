@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "WanderHY/csv-reconcile"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 ARCHIVE = ROOT / "_build/publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 
 CONSUMER_TEST = """///|
@@ -28,6 +28,9 @@ test "published API returns an actionable rejection" {
   guard! exempt.evaluate(report) is Ok(allowed)
   assert_true(allowed.passed)
   assert_eq(report.count_changed_except(["qty"]), 0)
+  guard! @reconcile.reconcile(before, after, ["sku"]) is Err(missing)
+  assert_eq(missing.code, "missing-key-column")
+  assert_true(missing.message.contains("Available columns:"))
 }
 """
 

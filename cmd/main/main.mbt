@@ -93,7 +93,7 @@ fn print_summary(
 fn main {
   let args = @env.args()
   let supplied = args[2:]
-  if supplied is ["--help"] {
+  if supplied is ["--help"] || supplied is ["-h"] {
     println(usage)
     return
   }
@@ -104,7 +104,7 @@ fn main {
         code: "invalid-arguments",
         source: "configuration",
         line: None,
-        message,
+        message: message + " Run with --help for usage and an example.",
       })
       return
     }
