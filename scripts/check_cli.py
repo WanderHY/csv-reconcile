@@ -235,6 +235,52 @@ def check_shortcuts(executable, directory):
     assert '["site,name","a","b","c","d","e","f","g"] (+2 more)' in issue["message"]
 
 
+def check_policies(executable, directory):
+    export = ROOT / "examples/export"
+    files = (executable, export / "baseline.csv", export / "candidate.csv", [])
+    inline = ("--key", "sku", "--max-changed", "1", "--except-from-limit", "exported_at", "--protect", "price")
+    saved = ("--policy", str(export / "policy.json"))
+    for output in [(), ("--summary",)]:
+        assert invoke(*files, *saved, *output, status=1) == invoke(*files, *inline, *output, status=1)
+    assert invoke(*files, "--summary", *saved, status=1) == invoke(*files, *saved, "--summary", status=1)
+
+    policy = directory / "导出 规则.json"
+    def save(content):
+        policy.write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8-sig")
+
+    inventory = ROOT / "examples/inventory"
+    stock = (executable, inventory / "baseline.csv", inventory / "candidate.csv", [])
+    keys = ["warehouse", "sku"]
+    save({"keys": keys, "max_added": 1, "max_removed": 1, "same_columns": True, "check": False})
+    assert invoke(*stock, "--policy", str(policy)) == invoke(
+        *stock, "--key", "warehouse", "--key", "sku", "--max-added", "1", "--max-removed", "1", "--same-columns"
+    )
+    save({"keys": keys, "check": True})
+    assert invoke(*stock, "--policy", str(policy), status=1) == invoke(
+        *stock, "--key", "warehouse", "--key", "sku", "--check", status=1
+    )
+    save({"keys": ["sku"]})
+    for mixed in [("--key", "sku", *saved), (*saved, "--check"), (*saved, *saved)]:
+        assert invoke(*files, *mixed, status=2)["error"]["code"] == "invalid-arguments"
+    for invalid in [
+        {}, [], {"keys": []}, {"keys": ["sku", 42]}, {"keys": ["sku"], "protec": ["price"]},
+        {"keys": ["sku"], "protect": "price"}, {"keys": ["sku"], "same_columns": "false"},
+        {"keys": ["sku"], "max_added": "3"}, {"keys": ["sku"], "max_changed": 1.5},
+        {"keys": ["sku"], "max_removed": -1}, {"keys": ["sku"], "max_added": 2147483648},
+        {"keys": ["sku"], "check": True, "max_added": 2},
+    ]:
+        save(invalid)
+        error = invoke(*files, "--policy", str(policy), status=2)["error"]
+        assert (error["source"], error["code"]) == ("policy", "invalid-policy"), error
+    for raw in [b'{"keys":', b'{"keys":["sku"],"protect":["price"],"protect":[]}']:
+        policy.write_bytes(raw)
+        assert invoke(*files, "--policy", str(policy), status=2)["error"]["code"] == "invalid-policy"
+    policy.write_bytes(b"\xff")
+    for path, code in [(policy, "invalid-utf8"), (directory / "missing.json", "unreadable-file")]:
+        error = invoke(*files, "--policy", str(path), status=2)["error"]
+        assert (error["source"], error["code"]) == ("policy", code)
+
+
 def main():
     executable = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_CLI
     check_fixtures(executable)
@@ -242,8 +288,9 @@ def main():
         directory = Path(temp)
         check_errors(executable, directory)
         check_shortcuts(executable, directory)
+        check_policies(executable, directory)
         check_generated(executable, directory)
-    print("Verified four examples, release limits, strict checks, help, diagnostics, and 24 CSV oracle cases with reordered repeats.")
+    print("Verified four examples, saved policies, release limits, strict checks, diagnostics, and 24 CSV oracle cases with reordered repeats.")
 
 
 if __name__ == "__main__":

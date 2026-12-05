@@ -1,0 +1,6 @@
+{
+  "keys": ["sku"],
+  "max_changed": 1,
+  "except_from_limit": ["exported_at"],
+  "protect": ["price"]
+}

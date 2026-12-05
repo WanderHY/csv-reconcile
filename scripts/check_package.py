@@ -1,6 +1,7 @@
 """Exercise the packaged module from a separate MoonBit project."""
 
 import argparse
+import json
 import subprocess
 import tempfile
 import zipfile
@@ -9,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = "WanderHY/csv-reconcile"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 ARCHIVE = ROOT / "_build/publish" / f"{MODULE.replace('/', '-')}-{VERSION}.zip"
 
 CONSUMER_TEST = """///|
@@ -43,6 +44,19 @@ def write(path, content):
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
+def verify_packaged_policy(package):
+    example = package / "examples" / "export"
+    result = subprocess.run(
+        ["moon", "run", "cmd/main", "--", str(example / "baseline.csv"),
+         str(example / "candidate.csv"), "--policy", str(example / "policy.json")],
+        cwd=package, capture_output=True, encoding="utf-8", timeout=90,
+    )
+    assert result.returncode == 1, (result.returncode, result.stdout, result.stderr)
+    assert json.loads(result.stdout)["gate"] == {"passed": False, "violations": [
+        {"code": "protected-column-changed", "column": "price", "observed": 1, "limit": 0}
+    ]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--registry", action="store_true", help="install the public Mooncakes version")
@@ -58,6 +72,7 @@ def main():
         if args.registry:
             write(consumer / "moon.mod", manifest)
             moon(consumer, "add", f"{MODULE}@{VERSION}")
+            package = consumer / ".mooncakes" / MODULE
         else:
             package = workspace / "package"
             with zipfile.ZipFile(ARCHIVE) as archive:
@@ -70,7 +85,8 @@ def main():
         write(consumer / "moon.pkg", f'import {{ "{MODULE}" @reconcile }} for "test"\n')
         write(consumer / "consumer_test.mbt", CONSUMER_TEST)
         moon(consumer, "test", "--target", "js", "--deny-warn", "-p", "smoke/csv-reconcile-consumer")
-    print("External consumer passed using " + ("Mooncakes." if args.registry else "the local package archive."))
+        verify_packaged_policy(package)
+    print("External consumer and packaged policy example passed using " + ("Mooncakes." if args.registry else "the local package archive."))
 
 
 if __name__ == "__main__":

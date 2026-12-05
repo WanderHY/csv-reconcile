@@ -15,6 +15,7 @@
 | 可用于发布流程的规则 | `gate.mbt`、`cmd/main` | 商品样例退出 1，重排样例退出 0，重复键退出 2。MoonBit 测试核对限额边界与列被删除的情况。 |
 | 导出时间戳豁免与人读摘要 | `gate.mbt`、`examples/export` | 三条修改只有一条计入上限，启用售价保护后退出 1。CLI 测试还核对摘要、完整报告及出错时的标准错误。 |
 | 快照一致性检查和缺列诊断 | `cmd/main/args.mbt`、`input.mbt` | CLI 测试逐项对照 `--check` 和四个显式规则的结果，覆盖重排、增行、删行、改值及列变化。缺键测试核对出错一侧、行号和包含逗号的表头。 |
+| 本地和 CI 复用同一份规则 | `cmd/main/policy.mbt`、`examples/export/policy.json` | CLI 测试对照文件与命令行生成的报告、摘要和退出码，并检查重复或拼错的 JSON 字段、无效编码及冲突限额。 |
 | 独立项目使用发行包 | `scripts/check_package.py` | 从本地 ZIP 导入后，独立测试须定位数量 `01` 到 `1` 的变更，并验证保护规则拒绝。公开发布后再运行 `--registry`。 |
 | 检查、构建与测试 | `.github/workflows/ci.yml` | 本地执行同等工程命令。公开推送后，在默认分支对应提交查看 Windows 和 Ubuntu 两项 Checks。 |
 

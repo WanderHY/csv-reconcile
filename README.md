@@ -21,10 +21,10 @@ moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidat
 moon run cmd/main -- examples/ci/baseline.csv examples/ci/reordered.csv --key job --key region --check --summary
 ```
 
-**定时导出时，三条记录的时间戳都变了，实际改动了几条业务记录？** 以下命令把 `exported_at` 排除在修改行数上限之外，同时检查售价。
+**每天按同一套规则核对商品导出。** 把主键、限额和保护列保存到 [policy.json](examples/export/policy.json)。本地和 CI 可以共用这份文件，每次只需换两份 CSV 的路径。
 
 ```sh
-moon run cmd/main -- examples/export/baseline.csv examples/export/candidate.csv --key sku --max-changed 1 --except-from-limit exported_at --protect price --summary
+moon run cmd/main -- examples/export/baseline.csv examples/export/candidate.csv --policy examples/export/policy.json --summary
 ```
 
 ```text
@@ -35,7 +35,21 @@ Gate: REJECT
   protected-column-changed "price": observed 1, limit 0
 ```
 
-退出码为 `1`。A001 的价格和库存同时改动，按主键计为一条，符合数量上限。价格保护单独拒绝了此次发布。去掉 `--summary` 即可在 JSON 中核查所有字段的前后值，包括时间戳。[全部示例与预期结果](examples/README.md)
+退出码为 `1`。示例规则豁免导出时间戳，A001 的价格和库存同时改动，按主键计为一条，符合数量上限。价格保护单独拒绝了此次发布。去掉 `--summary` 即可在 JSON 中核查所有字段的前后值，包括时间戳。[全部示例与预期结果](examples/README.md)
+
+### 如何填写规则文件
+
+规则文件是一个 UTF-8 JSON 对象。只做对账时写 `{"keys":["sku"]}` 即可。需要复合键时，按业务顺序列出多个列名。
+
+| 字段 | 写法 | 作用 |
+| --- | --- | --- |
+| `keys` | 非空字符串数组，必填 | 依次用这些列匹配记录 |
+| `max_added`、`max_removed`、`max_changed` | 0 至 2147483647 的十进制整数 | 分别限制新增、删除、修改的记录数 |
+| `except_from_limit` | 列名数组 | 指定哪些列的变化可豁免 `max_changed` 计数 |
+| `protect` | 列名数组 | 指定禁止删除或修改值的业务列 |
+| `same_columns`、`check` | `true` 或 `false` | 分别启用列集合一致检查、完整快照一致性检查 |
+
+只在命令行加 `--summary` 即可切换展示方式。使用规则文件时，所有业务规则都写在文件里。工具会指出未知字段、重复的 JSON 字段和类型错误，并以退出码 `2` 结束。
 
 ## 输入、结果和退出码
 

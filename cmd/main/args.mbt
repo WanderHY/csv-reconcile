@@ -10,8 +10,10 @@ priv struct Config {
 ///|
 let usage : String =
   #|Usage: csv-reconcile BASELINE.csv CANDIDATE.csv --key COLUMN [OPTIONS]
+  #|       csv-reconcile BASELINE.csv CANDIDATE.csv --policy FILE.json [--summary]
   #|
   #|  --key COLUMN        Primary key column. Repeat for a composite key.
+  #|  --policy FILE       Load keys and release rules from a UTF-8 JSON object.
   #|  --check             Reject added, removed or changed rows and changed column names.
   #|                      Reordering alone passes.
   #|  --max-added N       Allow at most N records to be added.
@@ -40,7 +42,7 @@ fn parse_limit(option : String, value : String) -> Result[Int32, String] {
 }
 
 ///|
-fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
+fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
   if args.length() < 2 {
     return Err(
       "Provide a baseline file, a candidate file, and at least one --key.",
@@ -60,6 +62,10 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, String] {
     match option {
       "--same-columns" => require_same_columns = true
       "--check" => check = true
+      "--policy" =>
+        return Err(
+          "--policy requires one file and can only be combined with --summary.",
+        )
       "--summary" => summary = true
       "--key"
       | "--protect"

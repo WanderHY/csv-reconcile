@@ -7,9 +7,10 @@ extern "js" fn set_exit_status(code : Int32) -> Unit =
   #| (code) => { process.exitCode = code; }
 
 ///|
-fn read_snapshot(
+fn read_utf8_file(
   path : String,
   source : String,
+  kind~ : String = "CSV",
 ) -> Result[String, @reconcile.Issue] {
   let bytes = @fs.read_file_to_bytes(path) catch {
     _ =>
@@ -17,7 +18,7 @@ fn read_snapshot(
         code: "unreadable-file",
         source,
         line: None,
-        message: "Cannot read CSV file \{Json::string(path).stringify()}.",
+        message: "Cannot read \{kind} file \{Json::string(path).stringify()}.",
       })
   }
   Ok(@utf8.decode(bytes[:], ignore_bom=true)) catch {
@@ -26,7 +27,7 @@ fn read_snapshot(
         code: "invalid-utf8",
         source,
         line: None,
-        message: "CSV files must be valid UTF-8.",
+        message: "\{kind} files must be valid UTF-8.",
       })
   }
 }
@@ -35,11 +36,11 @@ fn read_snapshot(
 fn execute(
   config : Config,
 ) -> Result[(@reconcile.Report, @reconcile.Decision), @reconcile.Issue] {
-  let before = match read_snapshot(config.baseline, "baseline") {
+  let before = match read_utf8_file(config.baseline, "baseline") {
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  let after = match read_snapshot(config.candidate, "candidate") {
+  let after = match read_utf8_file(config.candidate, "candidate") {
     Ok(value) => value
     Err(error) => return Err(error)
   }
@@ -99,13 +100,8 @@ fn main {
   }
   let config = match parse_config(supplied) {
     Ok(config) => config
-    Err(message) => {
-      fail({
-        code: "invalid-arguments",
-        source: "configuration",
-        line: None,
-        message: message + " Run with --help for usage and an example.",
-      })
+    Err(issue) => {
+      fail(issue)
       return
     }
   }
