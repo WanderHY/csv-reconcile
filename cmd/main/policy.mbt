@@ -63,12 +63,13 @@ fn policy_options(text : String) -> Result[Array[String], String] {
 ///|
 fn parse_config(args : ArrayView[String]) -> Result[Config, @reconcile.Issue] {
   let policy = match args {
-    [_, _, "--policy", path] => Some((path, false))
-    [_, _, "--policy", path, "--summary"]
-    | [_, _, "--summary", "--policy", path] => Some((path, true))
+    [_, _, "--policy", path] => Some((path, None))
+    [_, _, "--policy", path, mode] | [_, _, mode, "--policy", path] if mode ==
+      "--summary" ||
+      mode == "--diff" => Some((path, Some(mode)))
     _ => None
   }
-  guard policy is Some((path, summary)) else {
+  guard policy is Some((path, output_flag)) else {
     return parse_inline_config(args).map_err(message => {
       code: "invalid-arguments",
       source: "configuration",
@@ -83,8 +84,8 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, @reconcile.Issue] {
   let config = policy_options(contents).bind(options => {
     let expanded = [args[0], args[1]]
     expanded.append(options)
-    if summary {
-      expanded.push("--summary")
+    if output_flag is Some(flag) {
+      expanded.push(flag)
     }
     parse_inline_config(expanded[:])
   })

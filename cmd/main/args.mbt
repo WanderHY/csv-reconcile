@@ -3,14 +3,22 @@ priv struct Config {
   baseline : String
   candidate : String
   keys : Array[String]
-  summary : Bool
+  output : Output
   gate : @reconcile.Gate
+}
+
+///|
+#derive(Eq)
+priv enum Output {
+  JsonReport
+  Summary
+  Diff
 }
 
 ///|
 let usage : String =
   #|Usage: csv-reconcile BASELINE.csv CANDIDATE.csv --key COLUMN [OPTIONS]
-  #|       csv-reconcile BASELINE.csv CANDIDATE.csv --policy FILE.json [--summary]
+  #|       csv-reconcile BASELINE.csv CANDIDATE.csv --policy FILE.json [--summary | --diff]
   #|
   #|  --key COLUMN        Primary key column. Repeat for a composite key.
   #|  --policy FILE       Load keys and release rules from a UTF-8 JSON object.
@@ -21,6 +29,7 @@ let usage : String =
   #|  --max-changed N     Allow at most N matched records with counted changes.
   #|  --except-from-limit COLUMN  Exempt a column from --max-changed only. Repeatable.
   #|  --summary           Print counts and gate results as text instead of full JSON.
+  #|  --diff              Print counts, gate results, keys and changed values as text.
   #|  --same-columns      Require the same column names in both snapshots.
   #|  --protect COLUMN    Reject value changes or removal of this non-key column.
   #|                      Repeat to protect multiple columns.
@@ -52,7 +61,7 @@ fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
   let protected_columns = []
   let except_from_limit = []
   let limits : Map[String, Int32] = Map([])
-  let mut summary = false
+  let mut output = JsonReport
   let mut require_same_columns = false
   let mut check = false
   let mut index = 2
@@ -64,9 +73,15 @@ fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
       "--check" => check = true
       "--policy" =>
         return Err(
-          "--policy requires one file and can only be combined with --summary.",
+          "--policy requires one file and accepts one output mode (--summary or --diff).",
         )
-      "--summary" => summary = true
+      "--summary" | "--diff" => {
+        let mode = if option == "--summary" { Summary } else { Diff }
+        if output != JsonReport && output != mode {
+          return Err("Choose either --summary or --diff.")
+        }
+        output = mode
+      }
       "--key"
       | "--protect"
       | "--except-from-limit"
@@ -121,7 +136,7 @@ fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
     baseline: args[0],
     candidate: args[1],
     keys,
-    summary,
+    output,
     gate: @reconcile.Gate::new(
       max_added?,
       max_removed?,

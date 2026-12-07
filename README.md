@@ -13,7 +13,7 @@ moon update
 moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidate.csv --key warehouse --key sku --summary
 ```
 
-预期看到 `1 added, 1 removed, 1 changed, 1 unchanged` 和 `Gate: PASS`。默认允许有差异。去掉 `--summary` 可查看每个主键和字段的前后值。
+预期看到 `1 added, 1 removed, 1 changed, 1 unchanged` 和 `Gate: PASS`。默认允许有差异。将 `--summary` 换成 `--diff`，即可在终端按主键查看改动。例如，库存样例会在 `["North","A001"]` 下显示 `"quantity": "10" -> "11"`。该视图参考了 [csv-diff 的人读差异报告](https://github.com/simonw/csv-diff)。
 
 **只想确认两次导出的业务内容一致？** 加上 `--check`。下面两份文件只重排了行和列，结果为 `PASS`。新增、删除、修改记录或增删列都会使检查退出 `1`。
 
@@ -49,7 +49,7 @@ Gate: REJECT
 | `protect` | 列名数组 | 指定禁止删除或修改值的业务列 |
 | `same_columns`、`check` | `true` 或 `false` | 分别启用列集合一致检查、完整快照一致性检查 |
 
-只在命令行加 `--summary` 即可切换展示方式。使用规则文件时，所有业务规则都写在文件里。工具会指出未知字段、重复的 JSON 字段和类型错误，并以退出码 `2` 结束。
+使用规则文件时，所有业务规则都写在文件里，展示方式在命令行选择。工具会指出未知字段、重复的 JSON 字段和类型错误，并以退出码 `2` 结束。
 
 ## 输入、结果和退出码
 
@@ -59,7 +59,7 @@ Gate: REJECT
 - `--max-added N` 和 `--max-removed N` 限制新增和删除的数量，达到上限仍可通过。`--same-columns` 保持列名集合一致。`--protect COLUMN` 可重复，用于保护基准中的非键列。候选删除该列或修改匹配记录的相应值，均触发规则。新增和删除的记录由数量规则处理。
 - `--check` 等同于 `--same-columns --max-added 0 --max-removed 0 --max-changed 0`。需要允许部分变更时，可直接指定各项限额。和 `--check` 混用正限额或豁免列会得到配置错误。单独使用 `-h` 或 `--help` 可查看参数和可复制的示例。
 - `--max-changed N` 限制发生字段修改的匹配记录数。同一键的多个字段发生修改只计一条。配合可重复的 `--except-from-limit COLUMN` 可豁免两侧共有的非键列。豁免只影响这一项限额，字段详情与保护规则仍使用完整差异。拼错、重复或只存在于一侧的豁免列会报配置错误。
-- 退出 `0` 表示通过当前规则。退出 `1` 表示报告生成成功但规则拒绝，两种情况都使用标准输出。默认输出 JSON，`--summary` 输出行数、列数和规则结果，不打印记录值。退出 `2` 表示参数、输入或规则配置错误，两种模式均在标准错误输出 JSON。
+- 退出 `0` 表示通过当前规则，退出 `1` 表示规则拒绝。默认在标准输出生成完整 JSON。使用 `--summary` 可查看计数与规则结果；使用 `--diff` 还可查看增删的列名和主键，以及修改字段的前后值。字段内的换行和引号按 JSON 字符串转义。退出 `2` 时，各种展示方式都在标准错误输出诊断 JSON。
 
 程序将两份快照读入内存。输出包含原始字段值，应按源数据的权限管理报告。
 

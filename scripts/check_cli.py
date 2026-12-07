@@ -28,7 +28,7 @@ def invoke(executable, baseline, candidate, keys, *options, status=0):
         (result.stderr, result.stdout) if status == 2 else (result.stdout, result.stderr)
     )
     assert other_stream == "", other_stream
-    if "--summary" in options and status != 2:
+    if ("--summary" in options or "--diff" in options) and status != 2:
         return expected_stream.splitlines()
     document = json.loads(expected_stream)
     assert document["schema_version"] == 1, document
@@ -179,6 +179,21 @@ def check_fixtures(executable):
         assert invoke(*files, *options, "--summary", status=2)["error"]["code"] == code
 
 
+def check_text_diff(executable, directory):
+    before, after = directory / "left.csv", directory / "right.csv"
+    before.write_text('id,region,old,v\na,N,,one\nb,N,,before\n', encoding="utf-8")
+    after.write_text('new,v,region,id\n,"two,\nlines",N,a\n,,N,c\n', encoding="utf-8")
+    files = (executable, before, after, ["id", "region"])
+    display = invoke(*files, "--diff", "--check", status=1)
+    assert display[display.index('Key columns: ["id","region"]'):] == [
+        'Key columns: ["id","region"]', '+ column "new"', '- column "old"',
+        '+ row ["c","N"]', '- row ["b","N"]', '~ row ["a","N"]',
+        '  "v": "one" -> "two,\\nlines"'
+    ]
+    assert invoke(*files, "--diff", "--summary", status=2)["error"]["code"] == "invalid-arguments"
+    assert invoke(executable, before, before, ["id"], "--diff")[-1] == 'Key columns: ["id"]'
+
+
 def check_errors(executable, directory):
     baseline = directory / "baseline.csv"
     baseline.write_bytes(b"id,note\n001,value\n")
@@ -244,7 +259,7 @@ def check_policies(executable, directory):
     files = (executable, export / "baseline.csv", export / "candidate.csv", [])
     inline = ("--key", "sku", "--max-changed", "1", "--except-from-limit", "exported_at", "--protect", "price")
     saved = ("--policy", str(export / "policy.json"))
-    for output in [(), ("--summary",)]:
+    for output in [(), ("--summary",), ("--diff",)]:
         assert invoke(*files, *saved, *output, status=1) == invoke(*files, *inline, *output, status=1)
     assert invoke(*files, "--summary", *saved, status=1) == invoke(*files, *saved, "--summary", status=1)
 
@@ -291,6 +306,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="csv-reconcile-cli-") as temp:
         directory = Path(temp)
         check_errors(executable, directory)
+        check_text_diff(executable, directory)
         check_shortcuts(executable, directory)
         check_policies(executable, directory)
         check_generated(executable, directory)

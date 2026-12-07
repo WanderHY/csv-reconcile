@@ -92,6 +92,32 @@ fn print_summary(
 }
 
 ///|
+fn print_diff(report : @reconcile.Report) -> Unit {
+  println("Key columns: " + @json.to_json(report.key_columns).stringify())
+  for column in report.added_columns {
+    println("+ column " + Json::string(column).stringify())
+  }
+  for column in report.removed_columns {
+    println("- column " + Json::string(column).stringify())
+  }
+  for row in report.added_rows {
+    println("+ row " + @json.to_json(row.key).stringify())
+  }
+  for row in report.removed_rows {
+    println("- row " + @json.to_json(row.key).stringify())
+  }
+  for row in report.changed_rows {
+    println("~ row " + @json.to_json(row.key).stringify())
+    for cell in row.cells {
+      let name = Json::string(cell.column).stringify()
+      let before = Json::string(cell.before).stringify()
+      let after = Json::string(cell.after).stringify()
+      println("  \{name}: \{before} -> \{after}")
+    }
+  }
+}
+
+///|
 fn main {
   let args = @env.args()
   let supplied = args[2:]
@@ -109,8 +135,11 @@ fn main {
   match execute(config) {
     Err(error) => fail(error)
     Ok((report, decision)) => {
-      if config.summary {
+      if config.output != JsonReport {
         print_summary(report, config.gate, decision)
+        if config.output == Diff {
+          print_diff(report)
+        }
       } else {
         let document = Json::object({
           "schema_version": Json::number(1.0),
