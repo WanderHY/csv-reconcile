@@ -132,6 +132,17 @@ def check_generated(executable, directory):
 
 def check_fixtures(executable):
     examples = ROOT / "examples"
+    migration = examples / "migration"
+    original = migration / "baseline.csv"
+    keys = ["account", "currency"]
+    rekeyed = invoke(executable, original, migration / "rekeyed.csv", keys, "--check", status=1)
+    assert rekeyed["report"] == expected_report(original, migration / "rekeyed.csv", keys)
+    assert [r["key"] for r in rekeyed["report"]["removed_rows"]] == [["0007", "CNY"]]
+    assert [r["key"] for r in rekeyed["report"]["added_rows"]] == [["7", "CNY"]]
+    schema = invoke(executable, original, migration / "schema.csv", keys, "--same-columns", "--protect", "balance", status=1)
+    assert schema["report"]["unchanged_rows"] == 2
+    assert schema["report"]["added_columns"] == ["amount"] and schema["report"]["removed_columns"] == ["balance"]
+    assert [v["code"] for v in schema["gate"]["violations"]] == ["schema-changed", "protected-column-removed"]
     inventory = examples / "inventory"
     result = invoke(executable, inventory / "baseline.csv", inventory / "candidate.csv", ["warehouse", "sku"])
     assert result["report"]["added_rows"][0]["key"] == ["North", "C003"]
@@ -310,7 +321,7 @@ def main():
         check_shortcuts(executable, directory)
         check_policies(executable, directory)
         check_generated(executable, directory)
-    print("Verified four examples, saved policies, release limits, strict checks, diagnostics, and 24 CSV oracle cases with reordered repeats.")
+    print("Verified six scenarios, saved policies, release limits, strict checks, diagnostics, and 24 CSV oracle cases with reordered repeats.")
 
 
 if __name__ == "__main__":

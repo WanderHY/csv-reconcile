@@ -55,6 +55,13 @@ def verify_packaged_policy(package):
     assert json.loads(result.stdout)["gate"] == {"passed": False, "violations": [
         {"code": "protected-column-changed", "column": "price", "observed": 1, "limit": 0}
     ]}
+    migration = package / "examples/migration"
+    rekeyed = subprocess.run(
+        ["moon", "run", "cmd/main", "--", str(migration / "baseline.csv"), str(migration / "rekeyed.csv"),
+         "--key", "account", "--key", "currency", "--check", "--diff"],
+        cwd=package, capture_output=True, encoding="utf-8", timeout=90)
+    assert rekeyed.returncode == 1, (rekeyed.stdout, rekeyed.stderr)
+    assert '- row ["0007","CNY"]' in rekeyed.stdout and '+ row ["7","CNY"]' in rekeyed.stdout
 
 
 def main():

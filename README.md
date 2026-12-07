@@ -100,6 +100,6 @@ python scripts/check_cli.py
 python scripts/check_package.py
 ```
 
-`check_cli.py` 检查四个业务样例、无效输入及 24 组独立 CSV 对照案例，每组再重排行列验证确定性。`check_package.py` 将本地打包产物解压到临时目录，由独立 MoonBit 模块调用公开 API。公开发布后可加 `--registry` 从 Mooncakes 安装同一版本进行复验。
+`check_cli.py` 检查六个业务场景、无效输入及 24 组独立 CSV 对照案例，每组再重排行列验证确定性。`check_package.py` 将本地打包产物解压到临时目录，由独立 MoonBit 模块调用公开 API。运行 `python scripts/check_package.py --registry` 可从 Mooncakes 安装本版、调用库并复验包内的发布规则和迁移样例。
 
 项目使用 [Apache-2.0](LICENSE)。CSV 解析复用 Wayfarer 0.1.0，文件读取复用 `moonbitlang/x` 0.5.6。对账、发布规则、示例和验证由本期实现。 [立项范围与来源](docs/design.md)

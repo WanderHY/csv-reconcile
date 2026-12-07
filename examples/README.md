@@ -1,6 +1,6 @@
 # 可复现示例
 
-先在项目根目录运行 `moon update`。四个场景使用自编数据。
+先在项目根目录运行 `moon update`。以下场景使用自编数据。
 
 ## 1. 库存迁移对账
 
@@ -35,3 +35,19 @@ moon run cmd/main -- examples/export/baseline.csv examples/export/candidate.csv 
 ```
 
 三条记录的时间戳都变了，只有 A001 的库存和价格也发生了变更。两次摘要均显示 3 条修改，1 条计入上限。第一条命令达到上限，退出 0。第二条读取[商品导出规则](export/policy.json)，其中额外保护 `price`，因此拒绝 A001 的价格修改，退出 1。完整 JSON 可核对价格从 `19.90` 变为 `20.00`。
+
+## 5. 迁移时丢失账号前导零
+
+```sh
+moon run cmd/main -- examples/migration/baseline.csv examples/migration/rekeyed.csv --key account --key currency --check --diff
+```
+
+退出 1。人民币账号从 `0007` 变成 `7`，报告原键删除、新键新增。美元账号保持不变。审核人员可以据此定位导入时把文本账号转成数字的错误。
+
+## 6. 余额未变但接口列名被改
+
+```sh
+moon run cmd/main -- examples/migration/baseline.csv examples/migration/schema.csv --key account --key currency --same-columns --protect balance --diff
+```
+
+退出 1。两条匹配记录的公共字段均未改动，但 `balance` 被删除且新增了 `amount`，同时触发列集合检查和保护列删除检查。只看修改行数会漏掉这次接口变更。
