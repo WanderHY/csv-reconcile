@@ -76,6 +76,7 @@ def main():
         else:
             package = workspace / "package"
             with zipfile.ZipFile(ARCHIVE) as archive:
+                assert not any(name.startswith("申报材料/") for name in archive.namelist()), "Local application materials in package"
                 archive.extractall(package)
             assert (package / "moon.mod").is_file(), "Package has no module manifest"
             assert (package / "LICENSE").is_file(), "Package has no license"

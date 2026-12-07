@@ -106,10 +106,11 @@ pub fn reconcile(
       Some(column.0)
     }
   })
+  let key_names = Set::from_array(keys)
   let common_columns = before_columns.filter_map(column => {
     let (name, before_index) = column
     match after.columns.get(name) {
-      Some(after_index) if !keys.contains(name) =>
+      Some(after_index) if !key_names.contains(name) =>
         Some((name, before_index, after_index))
       _ => None
     }

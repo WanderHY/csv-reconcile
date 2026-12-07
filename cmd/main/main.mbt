@@ -21,7 +21,8 @@ fn read_utf8_file(
         message: "Cannot read \{kind} file \{Json::string(path).stringify()}.",
       })
   }
-  Ok(@utf8.decode(bytes[:], ignore_bom=true)) catch {
+  // The CSV parser consumes one BOM itself. JSON needs it removed here.
+  Ok(@utf8.decode(bytes[:], ignore_bom=source == "policy")) catch {
     _ =>
       Err({
         code: "invalid-utf8",

@@ -188,6 +188,10 @@ def check_errors(executable, directory):
     candidate.write_bytes(b"id,note\n001,\xff\n")
     result = invoke(executable, baseline, candidate, ["id"], status=2)
     assert result["error"]["code"] == "invalid-utf8"
+    # The second BOM is part of the first column name, as in the library API.
+    candidate.write_text("\ufeff\ufeffid,note\n001,value\n", encoding="utf-8")
+    result = invoke(executable, baseline, candidate, ["id"], status=2)
+    assert result["error"]["code"] == "missing-key-column"
     candidate.write_bytes(b'id,note\n001,"incomplete\n')
     result = invoke(executable, baseline, candidate, ["id"], status=2)
     assert result["error"]["code"] == "invalid-csv"
