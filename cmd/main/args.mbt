@@ -21,6 +21,8 @@ let usage : String =
   #|       csv-reconcile BASELINE.csv CANDIDATE.csv --policy FILE.json [--summary | --diff]
   #|
   #|  --key COLUMN        Primary key column. Repeat for a composite key.
+  #|                      Use --key=NAME, --protect=NAME or --except-from-limit=NAME
+  #|                      for column names beginning with --.
   #|  --policy FILE       Load keys and release rules from a UTF-8 JSON object.
   #|  --check             Reject added, removed or changed rows and changed column names.
   #|                      Reordering alone passes.
@@ -66,8 +68,15 @@ fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
   let mut check = false
   let mut index = 2
   while index < args.length() {
-    let option = args[index]
+    let token = args[index]
     index += 1
+    let (option, inline_column) = match token.split_once("=") {
+      Some((flag, value)) if flag == "--key" ||
+        flag == "--protect" ||
+        flag == "--except-from-limit" =>
+        (flag.to_owned(), Some(value.to_owned()))
+      _ => (token, None)
+    }
     match option {
       "--same-columns" => require_same_columns = true
       "--check" => check = true
@@ -88,11 +97,17 @@ fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
       | "--max-added"
       | "--max-removed"
       | "--max-changed" => {
-        if index == args.length() {
-          return Err("\{option} requires a value.")
+        let value = match inline_column {
+          Some(column) => column
+          None => {
+            if index == args.length() || args[index].has_prefix("--") {
+              return Err("\{option} requires a value.")
+            }
+            let next = args[index]
+            index += 1
+            next
+          }
         }
-        let value = args[index]
-        index += 1
         match option {
           "--key" => keys.push(value)
           "--protect" => protected_columns.push(value)

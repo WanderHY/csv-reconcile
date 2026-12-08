@@ -30,8 +30,7 @@ fn policy_options(text : String) -> Result[Array[String], String] {
           guard entry is String(column) else {
             return Err("\{name}[\{index}] must be a string.")
           }
-          options.push(flag)
-          options.push(column)
+          options.push(flag + "=" + column)
         }
       }
       "max_added" | "max_removed" | "max_changed" => {

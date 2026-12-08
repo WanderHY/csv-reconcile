@@ -205,6 +205,27 @@ def check_text_diff(executable, directory):
     assert invoke(executable, before, before, ["id"], "--diff")[-1] == 'Key columns: ["id"]'
 
 
+def check_flag_like_headers(executable, directory):
+    before = directory / "headers-before.csv"
+    after = directory / "headers-after.csv"
+    header = "--check,--amount=net,--exported_at\n"
+    before.write_text(header + "001,10,Monday\n", encoding="utf-8")
+    after.write_text(header + "001,11,Tuesday\n", encoding="utf-8")
+    for flag in ["--key", "--protect", "--except-from-limit"]:
+        bad = invoke(executable, before, after, [], flag, "--check", status=2)
+        assert bad["error"]["code"] == "invalid-arguments"
+        assert f"{flag} requires a value" in bad["error"]["message"]
+    options = ["--key=--check", "--protect=--amount=net", "--max-changed", "1",
+               "--except-from-limit=--exported_at"]
+    direct = invoke(executable, before, after, [], *options, status=1)
+    policy = directory / "flag-like-headers.json"
+    policy.write_text(json.dumps({"keys": ["--check"], "protect": ["--amount=net"], "max_changed": 1,
+                                  "except_from_limit": ["--exported_at"]}), encoding="utf-8")
+    assert direct == invoke(executable, before, after, [], "--policy", str(policy), status=1)
+    assert direct["gate"]["violations"] == [
+        {"code": "protected-column-changed", "column": "--amount=net", "observed": 1, "limit": 0}]
+
+
 def check_errors(executable, directory):
     baseline = directory / "baseline.csv"
     baseline.write_bytes(b"id,note\n001,value\n")
@@ -317,6 +338,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="csv-reconcile-cli-") as temp:
         directory = Path(temp)
         check_errors(executable, directory)
+        check_flag_like_headers(executable, directory)
         check_text_diff(executable, directory)
         check_shortcuts(executable, directory)
         check_policies(executable, directory)
