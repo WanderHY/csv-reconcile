@@ -162,7 +162,7 @@ def check_fixtures(executable):
     assert all(not result["report"][name] for name in ("added_rows", "removed_rows", "changed_rows"))
     result = invoke(executable, ci / "baseline.csv", ci / "duplicate.csv", keys, status=2)
     assert result["error"] == {"code": "duplicate-key", "source": "candidate", "line": 5,
-                               "message": "Key already appeared at record line 2."}
+                               "message": 'Key ["daily","eu"] already appeared at record line 2.'}
 
     exports = examples / "export"
     files = (executable, exports / "baseline.csv", exports / "candidate.csv", ["sku"])
@@ -227,6 +227,20 @@ def check_flag_like_headers(executable, directory):
 
 
 def check_errors(executable, directory):
+    # A composite key can itself span physical lines, contain quotes and start
+    # with zeros. It must stay readable as an unambiguous JSON tuple.
+    left, right = directory / "multi-before.csv", directory / "multi-after.csv"
+    key = ['A,\n"B"', "007"]
+    for path, count in [(left, 1), (right, 2)]:
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["zone", "id", "value"])
+            for i in range(count):
+                writer.writerow([*key, str(i)])
+    error = invoke(executable, left, right, ["id", "zone"], "--diff", status=2)["error"]
+    assert (error["code"], error["source"], error["line"]) == ("duplicate-key", "candidate", 4)
+    encoded_key = json.dumps(list(reversed(key)), separators=(",", ":"))
+    assert error["message"] == f"Key {encoded_key} already appeared at record line 2."
     baseline = directory / "baseline.csv"
     baseline.write_bytes(b"id,note\n001,value\n")
     candidate = directory / "candidate.csv"

@@ -19,7 +19,7 @@ test "duplicate key reports two physical record lines" {
   assert_eq(duplicate.code, "duplicate-key")
   assert_eq(duplicate.source, "candidate")
   assert_eq(duplicate.line, Some(5))
-  assert_eq(duplicate.message, "Key already appeared at record line 2.")
+  assert_eq(duplicate.message, "Key [\"n\"] already appeared at record line 2.")
 }
 
 ///|

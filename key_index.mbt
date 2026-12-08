@@ -62,11 +62,12 @@ fn Snapshot::index_rows(
     let previous = rows[index - 1]
     let current = rows[index]
     if compare_keys(previous.key, current.key) == 0 {
+      let key = Json::array(current.key.map(Json::string)).stringify()
       return Err(
         issue(
           "duplicate-key",
           source,
-          "Key already appeared at record line \{previous.record.line}.",
+          "Key \{key} already appeared at record line \{previous.record.line}.",
           line=current.record.line,
         ),
       )

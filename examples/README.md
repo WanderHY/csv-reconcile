@@ -25,7 +25,7 @@ moon run cmd/main -- examples/ci/baseline.csv examples/ci/reordered.csv --key jo
 moon run cmd/main -- examples/ci/baseline.csv examples/ci/duplicate.csv --key job --key region
 ```
 
-第一条退出 0，新增、删除、变更均为 0，保持不变的记录有 2 条。第二条退出 2，并在标准错误返回 `duplicate-key`，定位候选文件第 5 行和该键首次出现的第 2 行。带引号的记录跨越两行，诊断仍以原始文件的物理行号计数。
+第一条退出 0，新增、删除、变更均为 0，保持不变的记录有 2 条。第二条退出 2，标准错误中的 `duplicate-key` 指出复合键 `["daily","eu"]` 在候选文件第 5 行重复，首次出现在第 2 行。键值按调用者指定的列顺序排列，带引号的跨行记录按物理行号定位。
 
 ## 4. 定时导出的时间戳与业务修改
 
