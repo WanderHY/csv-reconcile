@@ -40,3 +40,31 @@ test "header-only snapshots and changing a key have defined behavior" {
   assert_eq(change.added_rows[0].key, ["b"])
   assert_eq(change.changed_rows.length(), 0)
 }
+
+///|
+test "identical snapshots retain ordinary validation, ordering and independent columns" {
+  let text = "zone,id,note\nW,007,\"a\nb\"\nE,007,x"
+  let keys = ["id", "zone"]
+  guard! reconcile(text, text, keys) is Ok(report)
+  assert_eq(
+    Ok(report),
+    reconcile(text, "id,note,zone\n007,x,E\n007,\"a\nb\",W", keys),
+  )
+  assert_eq(report.unchanged_rows, 2)
+  report.baseline_columns[0] = "replaced"
+  keys[0] = "mutated"
+  assert_eq(report.candidate_columns, ["id", "note", "zone"])
+  assert_eq(report.key_columns, ["id", "zone"])
+  for
+    (bad, code) in [
+      ("id\nA\nA", "duplicate-key"),
+      ("id\n  ", "blank-key-value"),
+      ("v", "missing-key-column"),
+      ("id\n\"bad", "invalid-csv"),
+    ] {
+    guard! reconcile(bad, bad, ["id"]) is Err(issue)
+    assert_eq((issue.source, issue.code), ("baseline", code))
+  }
+  guard! reconcile("id", "id", ["id"]) is Ok(empty)
+  assert_eq(empty.unchanged_rows, 0)
+}

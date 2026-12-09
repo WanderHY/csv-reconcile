@@ -82,6 +82,21 @@ pub fn reconcile(
     Ok(rows) => rows
     Err(error) => return Err(error)
   }
+  if baseline == candidate {
+    // Key validation and duplicate detection still apply to identical inputs.
+    let columns = before.sorted_columns().map(column => column.0)
+    return Ok({
+      key_columns: keys.copy(),
+      baseline_columns: columns,
+      candidate_columns: columns.copy(),
+      added_columns: [],
+      removed_columns: [],
+      added_rows: [],
+      removed_rows: [],
+      changed_rows: [],
+      unchanged_rows: before_rows.length(),
+    })
+  }
   let after = match prepare_snapshot(candidate, keys, "candidate") {
     Ok(snapshot) => snapshot
     Err(error) => return Err(error)
