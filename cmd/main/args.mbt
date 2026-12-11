@@ -12,13 +12,14 @@ priv struct Config {
 priv enum Output {
   JsonReport
   Summary
+  Columns
   Diff
 }
 
 ///|
 let usage : String =
   #|Usage: csv-reconcile BASELINE.csv CANDIDATE.csv --key COLUMN [OPTIONS]
-  #|       csv-reconcile BASELINE.csv CANDIDATE.csv --policy FILE.json [--summary | --diff]
+  #|       csv-reconcile BASELINE.csv CANDIDATE.csv --policy FILE.json [--summary | --diff | --columns]
   #|
   #|  --key COLUMN        Primary key column. Repeat for a composite key.
   #|                      Use --key=NAME, --protect=NAME or --except-from-limit=NAME
@@ -32,6 +33,7 @@ let usage : String =
   #|  --except-from-limit COLUMN  Exempt a column from --max-changed only. Repeatable.
   #|  --summary           Print counts and gate results as text instead of full JSON.
   #|  --diff              Print counts, gate results, keys and changed values as text.
+  #|  --columns           Rank changed columns by matched-row count, without cell values.
   #|  --same-columns      Require the same column names in both snapshots.
   #|  --protect COLUMN    Reject value changes or removal of this non-key column.
   #|                      Repeat to protect multiple columns.
@@ -82,12 +84,16 @@ fn parse_inline_config(args : ArrayView[String]) -> Result[Config, String] {
       "--check" => check = true
       "--policy" =>
         return Err(
-          "--policy requires one file and accepts one output mode (--summary or --diff).",
+          "--policy requires one file and accepts one output mode (--summary, --diff or --columns).",
         )
-      "--summary" | "--diff" => {
-        let mode = if option == "--summary" { Summary } else { Diff }
+      "--summary" | "--diff" | "--columns" => {
+        let mode = match option {
+          "--summary" => Summary
+          "--columns" => Columns
+          _ => Diff
+        }
         if output != JsonReport && output != mode {
-          return Err("Choose either --summary or --diff.")
+          return Err("Choose one of --summary, --diff or --columns.")
         }
         output = mode
       }

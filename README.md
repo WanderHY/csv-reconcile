@@ -15,6 +15,14 @@ moon run cmd/main -- examples/inventory/baseline.csv examples/inventory/candidat
 
 预期看到 `1 added, 1 removed, 1 changed, 1 unchanged` 和 `Gate: PASS`。默认允许有差异。将 `--summary` 换成 `--diff`，即可在终端按主键查看改动。例如，库存样例会在 `["North","A001"]` 下显示 `"quantity": "10" -> "11"`。该视图参考了 [csv-diff 的人读差异报告](https://github.com/simonw/csv-diff)。
 
+**哪些字段影响的记录最多？** 在仓库源码中运行：
+
+```sh
+moon run cmd/main -- examples/export/baseline.csv examples/export/candidate.csv --key sku --columns
+```
+
+样例中 `exported_at` 有 3 条记录变化，`price` 和 `stock` 各有 1 条。统计只计入主键匹配且两表共有的字段；新增和删除的记录另列在总数中。列按影响记录数降序排列，同数按列名排序。此模式可以与 `--policy` 配合使用，输出保留规则判定，省略业务主键和单元格值。库调用使用 `report.column_changes()`。
+
 **只想确认两次导出的业务内容一致？** 加上 `--check`。下面两份文件只重排了行和列，结果为 `PASS`。新增、删除、修改记录或增删列都会使检查退出 `1`。
 
 ```sh

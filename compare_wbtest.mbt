@@ -19,6 +19,16 @@ test "reconciliation accounts for both sides and separates column changes" {
 }
 
 ///|
+test "column counts include only value changes on matched keys and rank ties by name" {
+  let before = "id,c,b,a,old\n1,0,0,0,x\n2,0,0,0,x\n3,0,0,0,x"
+  let after = "id,c,b,a,new\n2,1,1,0,x\n1,1,0,1,x\n4,1,1,1,x"
+  guard! reconcile(before, after, ["id"]) is Ok(report)
+  assert_eq(report.column_changes(), [("c", 2), ("a", 1), ("b", 1)])
+  guard! reconcile(before, before, ["id"]) is Ok(same)
+  assert_true(same.column_changes().is_empty())
+}
+
+///|
 test "reordering either snapshot leaves the report unchanged" {
   let before = "id,note,a\n2, one,0\n1,\"x,y\",3"
   let after = "id,note,a\n3,new,1\n1,\"x,y\",4"

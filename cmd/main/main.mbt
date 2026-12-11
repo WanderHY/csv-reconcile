@@ -139,6 +139,15 @@ fn main {
         print_summary(report, config.gate, decision)
         if config.output == Diff {
           print_diff(report)
+        } else if config.output == Columns {
+          println("Changed matched rows by column:")
+          let columns = report.column_changes()
+          if columns.is_empty() {
+            println("  (none)")
+          }
+          for entry in columns {
+            println("  \{Json::string(entry.0).stringify()}: \{entry.1}")
+          }
         }
       } else {
         let document = Json::object({

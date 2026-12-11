@@ -46,6 +46,26 @@ pub struct Report {
 }
 
 ///|
+/// Count value changes on matched rows, largest count first and ties by name.
+pub fn Report::column_changes(self : Report) -> Array[(String, Int32)] {
+  let counts : Map[String, Int32] = Map([])
+  for row in self.changed_rows {
+    for cell in row.cells {
+      counts[cell.column] = counts.get(cell.column).unwrap_or(0) + 1
+    }
+  }
+  let columns = counts.iter().collect()
+  columns.sort_by((a, b) => {
+    if a.1 == b.1 {
+      a.0[:].lexical_compare(b.0[:])
+    } else {
+      b.1.compare(a.1)
+    }
+  })
+  columns
+}
+
+///|
 fn Snapshot::sorted_columns(self : Snapshot) -> Array[(String, Int32)] {
   let columns = self.columns.iter().collect()
   columns.sort_by((left, right) => left.0[:].lexical_compare(right.0[:]))

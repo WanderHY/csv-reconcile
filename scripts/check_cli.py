@@ -28,7 +28,7 @@ def invoke(executable, baseline, candidate, keys, *options, status=0):
         (result.stderr, result.stdout) if status == 2 else (result.stdout, result.stderr)
     )
     assert other_stream == "", other_stream
-    if ("--summary" in options or "--diff" in options) and status != 2:
+    if any(mode in options for mode in ("--summary", "--diff", "--columns")) and status != 2:
         return expected_stream.splitlines()
     document = json.loads(expected_stream)
     assert document["schema_version"] == 1, document
@@ -202,6 +202,10 @@ def check_text_diff(executable, directory):
         '  "v": "one" -> "two,\\nlines"'
     ]
     assert invoke(*files, "--diff", "--summary", status=2)["error"]["code"] == "invalid-arguments"
+    assert invoke(*files, "--columns", "--diff", status=2)["error"]["code"] == "invalid-arguments"
+    assert invoke(*files, "--columns", "--check", status=1)[-2:] == [
+        "Changed matched rows by column:", '  "v": 1']
+    assert invoke(executable, before, before, ["id"], "--columns")[-1] == "  (none)"
     assert invoke(executable, before, before, ["id"], "--diff")[-1] == 'Key columns: ["id"]'
 
 
@@ -305,7 +309,7 @@ def check_policies(executable, directory):
     files = (executable, export / "baseline.csv", export / "candidate.csv", [])
     inline = ("--key", "sku", "--max-changed", "1", "--except-from-limit", "exported_at", "--protect", "price")
     saved = ("--policy", str(export / "policy.json"))
-    for output in [(), ("--summary",), ("--diff",)]:
+    for output in [(), ("--summary",), ("--diff",), ("--columns",)]:
         assert invoke(*files, *saved, *output, status=1) == invoke(*files, *inline, *output, status=1)
     assert invoke(*files, "--summary", *saved, status=1) == invoke(*files, *saved, "--summary", status=1)
 

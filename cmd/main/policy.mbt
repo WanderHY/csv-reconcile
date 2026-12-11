@@ -65,7 +65,8 @@ fn parse_config(args : ArrayView[String]) -> Result[Config, @reconcile.Issue] {
     [_, _, "--policy", path] => Some((path, None))
     [_, _, "--policy", path, mode] | [_, _, mode, "--policy", path] if mode ==
       "--summary" ||
-      mode == "--diff" => Some((path, Some(mode)))
+      mode == "--diff" ||
+      mode == "--columns" => Some((path, Some(mode)))
     _ => None
   }
   guard policy is Some((path, output_flag)) else {

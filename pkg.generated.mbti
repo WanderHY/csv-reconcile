@@ -74,6 +74,7 @@ pub struct Report {
   changed_rows : Array[RecordChange]
   unchanged_rows : Int32
 }
+pub fn Report::column_changes(Self) -> Array[(String, Int32)]
 pub fn Report::count_changed_except(Self, Array[String]) -> Int32
 
 #derive(Eq, @debug.Debug, @json.ToJson)
