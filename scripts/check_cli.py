@@ -361,6 +361,15 @@ def main():
         check_shortcuts(executable, directory)
         check_policies(executable, directory)
         check_generated(executable, directory)
+        before, after = directory / "ascending.csv", directory / "descending.csv"
+        keys = [f"{i // 100:03},{i % 100:02}" for i in range(12000)]
+        before.write_text("region,id,value\n" + "".join(f"{key},0\n" for key in keys), encoding="utf-8")
+        after.write_text("region,id,value\n" + "".join(
+            f"{key},{int(key == '060,00')}\n" for key in reversed(keys)), encoding="utf-8")
+        report = invoke(executable, before, after, ["region", "id"])["report"]
+        assert report["unchanged_rows"] == len(keys) - 1
+        assert report["changed_rows"] == [{"key": ["060", "00"], "cells": [
+            {"column": "value", "before": "0", "after": "1"}]}]
     print("Verified six scenarios, saved policies, release limits, strict checks, diagnostics, and 24 CSV oracle cases with reordered repeats.")
 
 

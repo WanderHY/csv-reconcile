@@ -23,6 +23,22 @@ test "duplicate key reports two physical record lines" {
 }
 
 ///|
+test "descending composite exports use merge order and retain duplicate locations" {
+  let csv = "region,id,note\nB,01,x\nA,10,y\nA,02,z"
+  guard! prepare_snapshot(csv, ["region", "id"], "baseline") is Ok(snapshot)
+  guard! snapshot.index_rows("baseline") is Ok(rows)
+  assert_eq(rows.map(row => row.key), [["A", "02"], ["A", "10"], ["B", "01"]])
+  let duplicate = "region,id,note\nB,01,x\nA,10,\"two\nlines\"\nA,10,y\nA,02,z"
+  guard! prepare_snapshot(duplicate, ["region", "id"], "candidate") is Ok(other)
+  guard! other.index_rows("candidate") is Err(problem)
+  assert_eq(problem.line, Some(5))
+  assert_eq(
+    problem.message,
+    "Key [\"A\",\"10\"] already appeared at record line 3.",
+  )
+}
+
+///|
 test "blank key value identifies the failing column and row" {
   guard! prepare_snapshot("a,b\nkeep,  ", ["a", "b"], "baseline")
     is Ok(snapshot)

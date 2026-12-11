@@ -22,7 +22,8 @@ fn Snapshot::index_rows(
   source : String,
 ) -> Result[Array[KeyedRow], Issue] {
   let rows : Array[KeyedRow] = Array(capacity=self.table.rows.length())
-  let mut strictly_sorted = true
+  let mut ascending = true
+  let mut descending = true
   for record in self.table.rows {
     let key = Array(capacity=self.key_indices.length())
     for column in self.key_indices {
@@ -40,14 +41,20 @@ fn Snapshot::index_rows(
       }
       key.push(value)
     }
-    if strictly_sorted && rows.last() is Some(previous) {
-      strictly_sorted = compare_keys(previous.key, key) < 0
+    if (ascending || descending) && rows.last() is Some(previous) {
+      let order = compare_keys(previous.key, key)
+      ascending = ascending && order < 0
+      descending = descending && order > 0
     }
     rows.push({ key, record, })
   }
-  // Sorted, unique exports are already in merge order. Equal keys must
-  // still use the duplicate diagnostic with both physical line numbers.
-  if strictly_sorted {
+  // Strict monotonicity guarantees unique keys. Other orders still need
+  // the duplicate check with both original physical line numbers.
+  if ascending {
+    return Ok(rows)
+  }
+  if descending {
+    rows.rev_in_place()
     return Ok(rows)
   }
   rows.sort_by((left, right) => {
